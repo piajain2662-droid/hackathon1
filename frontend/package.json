@@ -1,0 +1,32 @@
+{
+  "name": "evolved-learning-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.7",
+    "@xyflow/react": "^13.1.0",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.0.0",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "~5.9.3",
+    "vite": "^7"
+  }
+}
