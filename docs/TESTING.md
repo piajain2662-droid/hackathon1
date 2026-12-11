@@ -2,7 +2,7 @@
 
 ## Results
 
-Four backend integration tests and three Playwright browser scenarios passed on Windows using Python 3.14, Node 24 and Microsoft Edge. The TypeScript production build, unused-local check and Python Ruff check passed. Browser screenshots in this directory's screenshots folder use isolated synthetic accounts.
+The backend suite covers four integration scenarios and three viva rubric regressions. The three Playwright scenarios exercise the application on Microsoft Edge. Browser screenshots in this directory's screenshots folder use isolated synthetic accounts.
 
 A separate clean-install test copied the source into a temporary directory with no virtual environment, npm dependencies, database or environment file. START.bat installed the dependencies, built the frontend, applied migrations and served the application. The test registered a synthetic user, stopped the server with STOP.bat, restarted it and authenticated with the existing cookie. Both shutdowns completed successfully.
 

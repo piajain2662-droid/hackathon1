@@ -70,6 +70,14 @@ test("student and educator share only consented outcomes", async ({
   ).toBeVisible();
   await page.reload();
   await expect(page.getByText("Spaced revision recommended.")).toBeVisible();
+  await page
+    .getByText("Practical application · Supported", { exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Viva rubric" })
+      .getByText("Select 29 in the given tree."),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Open study planner" }).click();
   await expect(
     page.getByRole("heading", { name: /Spaced revision/ }),
@@ -90,6 +98,18 @@ test("student and educator share only consented outcomes", async ({
   await teacher.reload();
   await expect(teacher.getByRole("heading", { name: "Asha" })).toBeVisible();
   await capture(teacher, "educator");
+  await teacher
+    .getByText("Review assessment decisions", { exact: true })
+    .click();
+  await teacher.getByText("Assessment breakdown", { exact: true }).click();
+  await expect(
+    teacher.getByText("Practical application · Supported", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    teacher.getByText("29 is the minimum in the right subtree.", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/studio/home");
   await expect(

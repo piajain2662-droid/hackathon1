@@ -11,6 +11,8 @@ from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from backend.rubric import DIMENSIONS, Observation, demo_observations
+
 TOPICS = {
     "bst": {
         "title": "Binary Search Trees",
@@ -40,6 +42,7 @@ TOPICS = {
 
 
 class Mark(BaseModel):
+    observations: list[Observation] = Field(default_factory=list, max_length=5)
     result: Literal["supported", "review", "uncertain"]
     evidence: str = Field(min_length=1, max_length=1500)
     feedback: str = Field(min_length=1, max_length=800)
@@ -114,6 +117,7 @@ def demo_mark(s):
     )
     result = "uncertain" if uncertain else "supported" if ok else "review"
     return Mark(
+        observations=demo_observations(s, TOPICS[t]["extend"]),
         result=result,
         evidence=s["answer"],
         feedback={
@@ -140,6 +144,13 @@ def evaluate(s):
         "give one brief teaching activity targeting the response. Use the supplied passage when relevant "
         "and cite an exact substring in source_quote; otherwise leave source_quote empty."
     )
+    if s["stage"] in ("viva", "followup"):
+        payload["dimensions"] = DIMENSIONS
+        instruction += (
+            " For each dimension tested by this question, return at most one observation with a "
+            "specific criterion and a verbatim quote from the student's answer. Omit dimensions "
+            "the question did not test. Use uncertain where the evidence is insufficient."
+        )
     return {"mark": generate(instruction, payload, Mark).model_dump()}
 
 
@@ -215,6 +226,17 @@ def verify(s):
     if m.source_quote and m.source_quote not in s.get("source", {}).get("passage", ""):
         m.source_quote = ""
         m.teaching = ""
+    seen = set()
+    verified = []
+    for item in m.observations:
+        if (
+            item.dimension not in seen
+            and item.evidence.strip()
+            and item.evidence in s["answer"]
+        ):
+            verified.append(item)
+            seen.add(item.dimension)
+    m.observations = verified
     return {"mark": m.model_dump()}
 
 

@@ -17,12 +17,38 @@ export type User = {
   mode: string;
   profile: Profile;
 };
+export const dimensionNames = {
+  accuracy: "Conceptual accuracy",
+  depth: "Depth of understanding",
+  reasoning: "Reasoning",
+  application: "Practical application",
+  completeness: "Completeness of explanation",
+} as const;
+export type Dimension = keyof typeof dimensionNames;
+export type Finding = {
+  dimension: Dimension;
+  criterion: string;
+  evidence: string;
+  result: "supported" | "review" | "uncertain";
+};
+export const judgmentLabels = {
+  supported: "Supported",
+  review: "Needs review",
+  uncertain: "Insufficient evidence",
+  mixed: "Mixed evidence",
+  unassessed: "Unassessed",
+} as const;
 export type Entry = {
   stage: string;
   question: string;
   answer: string;
   method: string;
-  mark: { result: string; feedback: string; evidence: string };
+  mark: {
+    result: string;
+    feedback: string;
+    evidence: string;
+    observations?: Finding[];
+  };
 };
 export type Run = {
   id: number;
@@ -72,6 +98,7 @@ export type Room = {
     student: string;
     topic: Topic;
     outcome: string;
+    rubric?: Record<Dimension, keyof typeof judgmentLabels>;
     method: string;
     created: string;
   }[];
@@ -98,11 +125,9 @@ export async function api<T = unknown>(
       body && !multipart ? { "Content-Type": "application/json" } : undefined,
     body: body ? (multipart ? body : JSON.stringify(body)) : undefined,
   });
-  const data = await res
-    .json()
-    .catch(() => ({
-      detail: "The server is unavailable. Check your connection and retry.",
-    }));
+  const data = await res.json().catch(() => ({
+    detail: "The server is unavailable. Check your connection and retry.",
+  }));
   if (!res.ok)
     throw new Error(
       typeof data.detail === "string"

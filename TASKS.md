@@ -9,7 +9,7 @@
 - Added two teaching methods, per-topic comparisons, delayed recall and separate practice feedback.
 - Added the student dashboard, interactive map, journal, reflection notes, planner views and reminders.
 - Added classroom membership, scoped outcomes, assignment setup, shared materials, educator review and report export.
-- Verified the production build, four backend integration tests, three browser scenarios and clean Windows startup, shutdown and restart persistence. Test coverage by feature is recorded in docs/TESTING.md.
+- Added evidence-linked viva rubric breakdowns and outcome-only classroom summaries. Coverage includes four backend integration tests, three rubric regressions, three browser scenarios and Windows startup, shutdown and restart persistence. Details appear in docs/TESTING.md.
 - Added source examples, actual application screenshots, local configuration, launch scripts, license, API documentation and the presentation script.
 
 ## Decisions

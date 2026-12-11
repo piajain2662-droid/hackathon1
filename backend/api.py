@@ -26,6 +26,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from backend.retrieval import embed, nearest
+from backend.rubric import summary as rubric_summary
 from backend.store import (
     accounts,
     assignments,
@@ -755,6 +756,7 @@ def workspace(u: Account):
                                 "student": person.name,
                                 "topic": s["topic"],
                                 "outcome": s["recommendation"],
+                                "rubric": rubric_summary(s["history"]),
                                 "method": s["method"],
                                 "created": s["created"],
                             }

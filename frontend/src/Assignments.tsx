@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ClassroomRubric } from "./VivaRubric";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { api, Room, Run, Work, localDate, dateLabel } from "./api";
@@ -157,6 +158,7 @@ export function Assessments({
                   {r.student} · {w.topics[r.topic].title}
                 </h3>
                 <p>Provisional recommendation · {r.outcome}</p>
+                <ClassroomRubric rubric={r.rubric} />
                 <label>
                   Educator decision
                   <select name="decision" defaultValue={r.review?.decision}>

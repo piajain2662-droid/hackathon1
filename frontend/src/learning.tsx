@@ -1,12 +1,9 @@
+import { VivaRubric } from "./VivaRubric";
 import { ConceptGraph, StrategyChart } from "./Visuals";
 import { Speech } from "./Speech";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ChevronRight,
-  Sprout,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, Sprout } from "lucide-react";
 import { api, dateLabel, Run, Topic, Work } from "./api";
 import type { Action } from "./main";
 type Open = (r: Run) => void;
@@ -191,6 +188,7 @@ function Results({ w, r, act }: { w: Work; r: Run; act: Action }) {
           </Link>
         </div>
       </div>
+      <VivaRubric turns={marks} mode={r.mode} />
       <h2>Session transcript</h2>
       {r.history.map((e, i) => (
         <details className="record" key={i}>
@@ -364,8 +362,13 @@ export function Journey({
             <p>{r.lesson}</p>
             <details>
               <summary>Diagnostic evidence</summary>
-              {r.history.filter(e=>e.stage==="diagnose").map((e,i)=><blockquote key={i}>{e.answer} · {e.mark.feedback}</blockquote>)}
-
+              {r.history
+                .filter((e) => e.stage === "diagnose")
+                .map((e, i) => (
+                  <blockquote key={i}>
+                    {e.answer} · {e.mark.feedback}
+                  </blockquote>
+                ))}
             </details>
             <div className="seg">
               {["visual", "steps"].map((m) => (
