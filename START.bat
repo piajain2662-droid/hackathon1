@@ -4,9 +4,16 @@ cd /d "%~dp0"
 title EvolvEd AI
 where node >nul 2>nul || goto nonode
 where npm.cmd >nul 2>nul || goto nonode
-if exist ".venv\Scripts\python.exe" goto backend
+if not exist ".venv\Scripts\python.exe" goto makevenv
+rem A .venv copied from another computer points at that computer's Python: rebuild it.
+".venv\Scripts\python.exe" -c "import sys" >nul 2>nul
+if not errorlevel 1 goto backend
+echo Rebuilding the Python environment for this computer...
+rmdir /s /q .venv
+:makevenv
 where py >nul 2>nul
 if errorlevel 1 goto python
+py -3.12 -m venv .venv >nul 2>nul && goto backend
 py -3 -m venv .venv || goto failed
 goto backend
 :python
@@ -27,7 +34,11 @@ fc /b package-lock.json node_modules\.evolved-lock >nul 2>nul
 if errorlevel 1 goto npm
 if exist node_modules\.bin\vite.cmd goto build
 :npm
-call npm.cmd ci || goto buildfailed
+call npm.cmd ci --no-audit --no-fund && goto npmdone
+rem Windows sometimes locks files during install (antivirus); retry once.
+echo Retrying the frontend install...
+call npm.cmd ci --no-audit --no-fund || goto buildfailed
+:npmdone
 copy /y package-lock.json node_modules\.evolved-lock >nul
 :build
 call npm.cmd run build || goto buildfailed

@@ -1,6 +1,7 @@
 """One bounded graph invocation per student answer. State is checkpointed by the API."""
 
 import json
+import logging
 import os
 import re
 from typing import Literal, TypedDict
@@ -9,9 +10,11 @@ from urllib.parse import quote
 import httpx
 from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from backend.rubric import DIMENSIONS, Observation, demo_observations
+
+logger = logging.getLogger(__name__)
 
 TOPICS = {
     "bst": {
@@ -188,7 +191,7 @@ def generate(instruction, payload, schema):
             503,
             "Live mode needs GEMINI_API_KEY in .env. Configure the key or enable demonstration mode.",
         )
-    model = quote(os.getenv("LLM_MODEL", "gemini-2.5-flash"), safe="")
+    model = quote(os.getenv("LLM_MODEL", "gemini-3.5-flash-lite"), safe="")
     try:
         resp = httpx.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -205,14 +208,40 @@ def generate(instruction, payload, schema):
             },
         )
         resp.raise_for_status()
-        return schema.model_validate_json(
-            resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-        )
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        raise HTTPException(
-            503,
-            "Gemini could not return a validated assessment. Check the key, quota and model, then retry.",
-        ) from exc
+        data = resp.json()
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        return schema.model_validate_json(text)
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        try:
+            provider_message = str(exc.response.json().get("error", {}).get("message", ""))
+        except (ValueError, AttributeError):
+            provider_message = ""
+        key_value = os.getenv("GEMINI_API_KEY", "")
+        if key_value:
+            provider_message = provider_message.replace(key_value, "[redacted]")
+        logger.warning("Gemini request failed: status=%s message=%s", status, provider_message[:500])
+        lowered = provider_message.lower()
+        if status in (401, 403) or "api_key_invalid" in lowered:
+            detail = "Gemini rejected the API key or project access. Check the key, its API restrictions, and that it belongs to the intended Google AI Studio project."
+        elif status == 404:
+            detail = "The configured Gemini model is unavailable to this project. Set LLM_MODEL=gemini-3.5-flash-lite in the project-root .env, then restart."
+        elif status == 429:
+            detail = "Gemini's request or token quota is exhausted. Check AI Studio usage limits and retry after the limit resets."
+        elif status == 400:
+            detail = "Gemini rejected the request format. " + (provider_message[:350] or "Check the configured model and structured response request.")
+        else:
+            detail = f"Gemini returned HTTP {status}. " + (provider_message[:300] or "Retry shortly.")
+        raise HTTPException(503, detail) from exc
+    except httpx.TimeoutException as exc:
+        logger.warning("Gemini request timed out")
+        raise HTTPException(503, "Gemini did not respond before the 20-second timeout. Retry once; check your connection if it repeats.") from exc
+    except httpx.RequestError as exc:
+        logger.warning("Gemini connection failed: %s", type(exc).__name__)
+        raise HTTPException(503, "Could not connect to the Gemini API. Check the connection and retry.") from exc
+    except (KeyError, IndexError, ValueError, ValidationError) as exc:
+        logger.warning("Gemini returned a response the app could not validate: %s", type(exc).__name__)
+        raise HTTPException(503, "Gemini responded, but the result did not match the lesson format. Retry once; if it repeats, check that LLM_MODEL is set to a supported model.") from exc
 
 
 def verify(s):

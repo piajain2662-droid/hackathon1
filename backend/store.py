@@ -95,6 +95,10 @@ tasks = Table(
     Column("done", Integer, default=0),
     Column("attempt", ForeignKey("attempts.id", ondelete="CASCADE"), unique=True),
     Column("minutes", Integer, default=20),
+    Column("course", ForeignKey("courses.id", ondelete="CASCADE")),
+    Column("kind", String(12)),
+    Column("chapter", Integer),
+    Column("missed", Integer, default=0),
 )
 classes = Table(
     "classrooms",
@@ -134,4 +138,66 @@ reviews = Table(
 )
 reflections = Table(
     "reflections", meta, pk(), owner(), Column("text", Text), Column("created", Text)
+)
+courses = Table(
+    "courses",
+    meta,
+    pk(),
+    owner(),
+    Column("title", Text, nullable=False),
+    Column("summary", Text, nullable=False),
+    Column("level", String(60), nullable=False),
+    Column("age_group", String(12), nullable=False),
+    Column("language", String(20), nullable=False),
+    Column("state", Text, nullable=False),
+    Column("created", Text, nullable=False),
+)
+lessons = Table(
+    "lessons",
+    meta,
+    pk(),
+    owner(),
+    Column("course", ForeignKey("courses.id", ondelete="CASCADE")),
+    Column("chapter", Integer),
+    Column("assignment", ForeignKey("assignments.id", ondelete="SET NULL")),
+    Column("goal", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("emoji", String(16)),
+    Column("source", String(12)),
+    Column("data", Text, nullable=False),
+    Column("checks", Text, nullable=False, default="{}"),
+    Column("best", Integer),
+    Column("total", Integer),
+    Column("attempts", Integer, nullable=False, default=0),
+    Column("created", Text, nullable=False),
+)
+activity = Table(
+    "activity",
+    meta,
+    pk(),
+    owner(),
+    Column("kind", String(20), nullable=False),
+    Column("title", Text),
+    Column("lesson", ForeignKey("lessons.id", ondelete="SET NULL")),
+    Column("score", Integer),
+    Column("total", Integer),
+    Column("xp", Integer, nullable=False, default=0),
+    Column("day", String(10), nullable=False),
+    Column("created", Text, nullable=False),
+)
+cards = Table(
+    "cards",
+    meta,
+    pk(),
+    owner(),
+    Column("lesson", ForeignKey("lessons.id", ondelete="CASCADE")),
+    Column("topic", Text, nullable=False),
+    Column("front", Text, nullable=False),
+    Column("back", Text, nullable=False),
+    Column("kind", String(12), nullable=False),
+    Column("box", Integer, nullable=False, default=1),
+    Column("due", String(10), nullable=False),
+    Column("misses", Integer, nullable=False, default=0),
+    Column("created", Text, nullable=False),
+    UniqueConstraint("owner", "lesson", "front", name="uq_card"),
 )

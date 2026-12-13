@@ -16,7 +16,7 @@ RUNTIME = ROOT / ".runtime"
 INSTANCE = RUNTIME / "instance"
 STOP = RUNTIME / "stop"
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = 8767
 URL = f"http://{HOST}:{PORT}"
 
 
@@ -56,6 +56,20 @@ def main():
         )
     if not (ROOT / "frontend/dist/index.html").exists():
         raise SystemExit("Build the frontend first, or run START.bat.")
+    # START.bat rebuilds before calling this script. If a previous server is
+    # still alive, reuse it instead of treating its listener as a startup error.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        if probe.connect_ex((HOST, PORT)) == 0:
+            if INSTANCE.exists():
+                print(f"EvolvEd AI is already running at {URL}", flush=True)
+                if not args.no_browser:
+                    webbrowser.open(URL)
+                return
+            raise SystemExit(
+                f"Port {PORT} is used by another application. "
+                "Close it or change PORT in launch.py."
+            )
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
             listener.bind((HOST, PORT))

@@ -9,14 +9,16 @@ os.environ.update(
     DATABASE_URL="sqlite:///" + str(Path(TEMP.name) / "test.sqlite3"),
     EVOLVED_DB_PATH=str(Path(TEMP.name) / "legacy.sqlite3"),
     DEMO_MODE="true",
+    LLM_PROVIDER="gemini",
 )
-from datetime import UTC
+from datetime import UTC, date, timedelta
 
 from fastapi.testclient import TestClient
 
 from app import app
 from backend.store import engine
 from backend.workflow import evaluate, verify
+from backend.api import CourseChapterLesson, CourseOutline, CourseQuizQuestion
 
 
 class Academy(unittest.TestCase):
@@ -54,11 +56,13 @@ class Academy(unittest.TestCase):
         self.assertEqual(c.post("/api/runs", json={"topic": "bst"}).status_code, 403)
         s = self.account("learner")
         self.assertEqual(
-            c.put("/api/profile", json={"objective": "Explain deletion"}).status_code,
+            c.put("/api/profile", json={"level": "Undergraduate", "program": "Computer Science", "semester": "6"}).status_code,
             200,
         )
-        self.assertEqual(
-            c.post("/api/classrooms", json={"text": "DSA"}).status_code, 403
+        created_room = c.post("/api/classrooms", json={"text": "My DSA group"})
+        self.assertEqual(created_room.status_code, 200, created_room.text)
+        self.assertTrue(
+            any(room["is_owner"] for room in c.get("/api/workspace").json()["classes"])
         )
 
         def upload(name):
@@ -170,6 +174,138 @@ class Academy(unittest.TestCase):
 
             with self.assertRaises(HTTPException):
                 evaluate(state)
+
+    def test_provider_error_is_actionable_and_redacts_key(self):
+        import httpx
+        from backend.workflow import Mark, generate
+        from fastapi import HTTPException
+
+        key = "test-only-gemini-secret"
+        request = httpx.Request("POST", "https://generativelanguage.googleapis.com/test")
+        response = httpx.Response(
+            403,
+            request=request,
+            json={"error": {"message": f"Access denied for key {key}"}},
+        )
+        failure = httpx.HTTPStatusError("forbidden", request=request, response=response)
+        with (
+            patch.dict(
+                os.environ,
+                {"DEMO_MODE": "false", "GEMINI_API_KEY": key, "LLM_MODEL": "gemini-3.5-flash-lite"},
+            ),
+            patch("backend.workflow.httpx.post") as post,
+        ):
+            post.return_value.raise_for_status.side_effect = failure
+            with self.assertRaises(HTTPException) as caught:
+                generate("test", {}, Mark)
+        self.assertIn("rejected the API key", caught.exception.detail)
+        self.assertNotIn(key, caught.exception.detail)
+
+    def test_open_topic_tutor_requires_live_mode_and_adapts_challenge(self):
+        from backend.api import TutorFeedback, TutorLesson
+
+        c = self.client
+        self.account("open-tutor")
+        request = {
+            "goal": "The solar system",
+            "kind": "course",
+            "learner_level": "Beginner",
+            "age_group": "child",
+            "language": "English",
+        }
+        self.assertEqual(c.post("/api/tutor/teach", json=request).status_code, 503)
+        lesson = TutorLesson(
+            title="Our solar system",
+            summary="A first tour of the Sun and its planets.",
+            explanation="The solar system is a star and the objects that travel around it, held together by gravity.",
+            analogy="Think of gravity as an invisible pull that keeps the planets in their paths.",
+            example="Earth travels around the Sun once each year.",
+            visual_guide="Sun at the center → inner planets → outer planets.",
+            concept_map=["Sun", "gravity", "planets"],
+            question="What keeps Earth moving around the Sun?",
+            rubric="Explain that gravity attracts Earth toward the Sun while its motion keeps it in orbit.",
+        )
+        with (
+            patch.dict(os.environ, {"DEMO_MODE": "false"}),
+            patch("backend.api.generate", return_value=lesson) as generated,
+        ):
+            taught = c.post("/api/tutor/teach", json=request)
+            self.assertEqual(taught.status_code, 200, taught.text)
+            self.assertEqual(taught.json()["lesson"]["title"], "Our solar system")
+            self.assertEqual(generated.call_args.args[1]["goal"], "The solar system")
+
+            generated.return_value = TutorFeedback(
+                result="supported",
+                evidence="Gravity keeps it moving",
+                feedback="You identified gravity. Add how Earth's forward motion shapes its orbit.",
+                next_question="How could you model one orbit with a ball and string?",
+                focus="Apply the idea to a physical model.",
+            )
+            response = c.post(
+                "/api/tutor/answer",
+                json={
+                    "goal": "The solar system",
+                    "question": lesson.question,
+                    "rubric": lesson.rubric,
+                    "answer": "Gravity keeps it moving around the Sun.",
+                    "learner_level": "Beginner",
+                    "difficulty": 1,
+                    "previous_result": "first",
+                    "active_seconds": 24,
+                    "confidence": 4,
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["difficulty"], 2)
+
+            generated.return_value = TutorFeedback(
+                result="supported",
+                evidence="not in answer",
+                feedback="This should be replaced by the evidence check.",
+                next_question="What happens next?",
+                focus="Explain the idea.",
+            )
+            response = c.post(
+                "/api/tutor/answer",
+                json={
+                    "goal": "The solar system",
+                    "question": lesson.question,
+                    "rubric": lesson.rubric,
+                    "answer": "I am not sure yet.",
+                    "learner_level": "Beginner",
+                    "difficulty": 3,
+                    "confidence": 2,
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["result"], "uncertain")
+            self.assertEqual(response.json()["difficulty"], 2)
+            self.assertEqual(response.json()["planner_task"]["action"], "scheduled")
+            self.assertEqual(len(c.get("/api/workspace").json()["tasks"]), 1)
+
+            generated.return_value = TutorFeedback(
+                result="supported",
+                evidence="Gravity keeps Earth in orbit",
+                feedback="You can now explain the idea clearly.",
+                next_question="What changes if the Sun's gravity were weaker?",
+                focus="Transfer the idea to a new condition.",
+            )
+            response = c.post(
+                "/api/tutor/answer",
+                json={
+                    "goal": "The solar system",
+                    "question": lesson.question,
+                    "rubric": lesson.rubric,
+                    "answer": "Gravity keeps Earth in orbit around the Sun.",
+                    "learner_level": "Beginner",
+                    "difficulty": 2,
+                    "previous_result": "supported",
+                    "confidence": 4,
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["planner_task"]["action"], "completed")
+            self.assertEqual(c.get("/api/workspace").json()["tasks"][0]["done"], 1)
 
     def test_recovery(self):
         c = self.client

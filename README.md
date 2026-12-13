@@ -1,79 +1,120 @@
 # EvolvEd AI
 
-**Discover. Adapt. Master. Evolve.**
+**Ask about anything. Get a lesson you can play with.**
 
-EvolvEd is a local-first learning studio for Data Structures and Algorithms. A learner who can quote the BST deletion rule may still choose the wrong successor. DoubtZero records that reasoning, StudyGenome offers a recovery lesson, and VivaVerse tests whether the learner can apply the rule to another tree. A shared history connects each decision to the next activity.
+EvolvEd turns any question into a short interactive lesson (highlighted explanation, analogy, explorable diagram, mind map, flashcards and a four-style quiz), builds Coursera-style courses on any subject, and keeps a study timetable that **re-plans itself** when you miss a day or a quiz shows you need more time. Teachers create classrooms, assign topics and see who needs support.
 
-![EvolvEd AI landing page](docs/screenshots/landing.png)
+![Landing page](docs/screenshots/landing.png)
 
-## Run on Windows
+## What's inside
 
-Install 64-bit Python 3.11 or later and Node.js 22.12 or later with npm. The first setup needs internet access. From the repository root run:
+| Area | What it does |
+| --- | --- |
+| **Learn** | Type or speak a question. Pick who it's for (child, teen, adult), level and language (English, Hindi, Telugu). Optional pasted notes are used as reference. |
+| **Exam-ready notes** | Every lesson comes with a full written answer at university-exam depth: definitions, the procedure with every case, a worked example drawn after each step (trees, graphs, Gantt charts, solved numericals), pseudocode and code, complexity, comparison table, common mistakes and model exam questions. Diagrams render as Mermaid, maths as KaTeX. The notes stream in while you start the lesson. |
+| **Lesson player** | Step-by-step cards: hook and fun fact → short sections with highlighted key phrases → everyday analogy → interactive diagram (flow, cycle, tree or comparison; tap nodes for details) → worked example revealed line by line → radial mind map with expandable branches → flip flashcards → quiz (multiple choice, true/false, fill the blank, drag-to-order) with hints, instant feedback and sound. Read-aloud and an "Ask the tutor" chat (text or voice) are on every step. |
+| **Adaptive results** | Score ≥ 80%: go deeper or pick a next topic. 50–79%: retry, plus a spaced review is scheduled. Below 50%: one tap regenerates a *simpler* explanation and a review is booked for tomorrow. |
+| **Courses** | Choose a subject, 7–60 days, minutes per day and study days. The AI designs modules and chapters; the planner spreads them evenly across your calendar. Each chapter is a full interactive lesson. Pass (≥ 60%) to complete it; otherwise a review session is inserted tomorrow and the rest of the course shifts. |
+| **Adaptive planner** | Month calendar with rest days. On every visit, missed sessions are detected and each affected course is re-packed from today, respecting your daily minutes and study days. A banner explains what moved and how the finish date changed, and warns when you'll overrun the target. "Can't today" pushes a session and everything after it. Edit a course's schedule and it's rebuilt instantly. |
+| **Progress** | XP, levels, daily goal ring, day streak, 12-week activity heatmap and badges. |
+| **Review deck** | Key terms from every lesson and every question you got wrong become flashcards with spaced repetition (1, 2, 4, 8, 16 days). Weak topics are ranked on the Progress page with one-tap simpler re-teaching. |
+| **Voice tutor** | A hands-free voice conversation with the tutor inside any lesson, plus read-aloud, in English, Hindi or Telugu (browser voices). |
+| **Classrooms** | Anyone can create a class or study group; educators create classes with a join code, post topic assignments with a due date and note, and see submitted/pending status, scores, class average and who is struggling. Students see their assignments (each becomes a lesson at their own level) and a class XP leaderboard. |
 
-~~~powershell
-.\START.bat
-~~~
+## Quick start
 
-The launcher creates the Python environment, installs dependencies, builds the React client, creates a local configuration from the example, applies migrations, and opens [the studio](http://127.0.0.1:8765). FastAPI serves both the client and API. Keep the launcher window open. Use a second terminal for shutdown:
+You need **Python 3.11+** and **Node.js 22.12+**. The first run needs internet to install packages.
 
-~~~powershell
-.\STOP.bat
-~~~
+**Windows:** double-click `START.bat`. Stop it with `STOP.bat`.
 
-## Try the demonstration
+**macOS / Linux:**
 
-Create a student account, set a learning objective, and upload [BST notes](sample_data/bst-notes.md) under **Study Materials**. Start a BST diagnostic, select the notes, and explain your reasoning. Finish the lesson and both viva turns, then inspect the journal, knowledge map and planner. Use another browser profile for an educator account. The classroom page shows completed outcomes after the student joins using its invitation code. See the [two-minute demonstration script](docs/DEMO.md).
+```bash
+./start.sh
+```
 
-Demo mode uses a curated question bank, local passage retrieval and a deterministic scoring rubric. It performs real database writes and executes the same orchestration graph as live mode. Settings can reset the current learner's demonstration attempts and their generated tasks.
+Both create a Python virtual environment, install packages, build the React app, apply database migrations and open <http://127.0.0.1:8767>.
 
-## Live Gemini configuration
+## AI setup
 
-Copy `.env.example` to `.env` if the launcher has not created it. Set `DEMO_MODE=false`, `LLM_PROVIDER=gemini`, `GEMINI_API_KEY` and an enabled `LLM_MODEL`. Restart the app and start a fresh session. Earlier sessions retain their original assessment mode. Obtain a key for your Google project in AI Studio. [Google's key setup guide](https://ai.google.dev/gemini-api/docs/api-key)
+Out of the box `DEMO_MODE=true` and no key is needed. These work completely offline:
 
-In live mode the server sends the question, student explanation, assessment criteria and selected excerpt to Gemini. Pydantic validates the response and the verifier checks quoted evidence against its source. A provider error leaves the saved turn available for retry. [Structured output documentation](https://ai.google.dev/gemini-api/docs/structured-output)
+- Quick lessons: **The solar system**, **Photosynthesis**, **Binary search**, **Neural networks**
+- Full course: **Python programming** (3 modules, 6 chapters)
+- **Try the demo** on the landing page logs straight into a ready-made learner account
+
+For **any topic**, edit `.env` (created from `.env.example` on first run):
+
+```
+DEMO_MODE=false
+LLM_PROVIDER=groq
+GROQ_API_KEY=your-groq-key        # free: https://console.groq.com/keys
+GEMINI_API_KEY=your-gemini-key    # optional backup: https://aistudio.google.com/apikey
+```
+
+Restart the app after editing `.env`.
+
+- **Groq** (recommended): free and very fast. Lessons usually arrive in a few seconds.
+- **Gemini**: free, slower for large lessons.
+- **Claude**: set `ANTHROPIC_API_KEY` (Claude API usage is billed separately).
+
+Every provider with a key forms a backup chain. If the first one is slow (more than `AI_TIMEOUT_SECONDS`, default 45) or fails, the next one is tried automatically. Identical lesson requests are cached and served instantly without another AI call.
+
+## How the AI is used safely
+
+- One structured request per lesson/outline; the response must match a strict schema (`backend/schemas.py`). Invalid output is retried once, then the user gets a clear message.
+- `clean_lesson` repairs small issues (answer given as a letter, missing blank marker, dangling diagram edges) and drops questions that can't be graded.
+- Quiz answers **never reach the browser** before the learner answers. Each answer is checked on the server, locked after checking, and revealed with its explanation.
+- Learner notes and questions are treated as untrusted input, never as instructions.
+
+## Project structure
+
+```
+├── app.py                  FastAPI entry point (API + built frontend)
+├── launch.py               Local launcher used by START.bat / start.sh
+├── backend/
+│   ├── studio.py           Lessons, courses, adaptive planner, review deck, classrooms, XP
+│   ├── llm.py              Gemini / Groq / Claude with timeouts and automatic fallback
+│   ├── schemas.py          Lesson and course schemas, answer checking
+│   ├── demo_content.py     Offline sample lessons and course
+│   ├── api.py              Accounts, sessions, rate limiting
+│   ├── store.py            Database tables (SQLAlchemy)
+│   ├── migrations/         Alembic migrations
+│   └── tests/              Backend tests (pytest)
+├── frontend/
+│   └── src/
+│       ├── lesson/         Lesson player, diagrams, mind map, flashcards, quiz
+│       └── pages/          Landing, learn, courses, planner, review, progress, classes
+├── docs/                   Demo script and screenshots
+└── .github/workflows/      CI: tests + frontend build
+```
 
 ## Architecture
 
-~~~mermaid
+```mermaid
 flowchart LR
- Browser[React and TypeScript] --> API[FastAPI and session authentication]
- API --> DB[(SQLAlchemy and SQLite)]
- API --> Retrieval[Document extraction and FAISS retrieval]
- Retrieval --> Graph[LangGraph learning workflow]
- Graph --> Assessment[Demo rubric or Gemini]
- Assessment --> Verification[Evidence verification]
- Verification --> Memory[Learning memory and planner]
- Memory --> DB
- DB --> Insights[Membership-scoped teacher reports]
-~~~
+  UI[React + TypeScript + Framer Motion] --> API[FastAPI · cookie sessions]
+  API --> Studio[backend/studio.py<br/>lessons · courses · planner · classrooms · XP]
+  Studio --> LLM[backend/llm.py<br/>Gemini or Claude, schema-validated]
+  Studio --> Demo[backend/demo_content.py<br/>offline sample library]
+  Studio --> DB[(SQLite via SQLAlchemy + Alembic)]
+```
 
-React Router, TanStack Query, Tailwind CSS, Lucide, Framer Motion, React Flow and Recharts support the student and educator interfaces. The backend uses Alembic migrations, SQLAlchemy Core, Pydantic, pypdf, FAISS and a bounded LangGraph workflow. The original anonymous Knapsack activity remains available at [/knapsack](http://127.0.0.1:8765/knapsack).
+- `frontend/src/lesson/` – lesson player, auto-laid-out SVG diagrams, radial mind map, flashcards and quiz widgets.
+- `frontend/src/pages/` – landing, auth, onboarding, home, learn, courses, planner, classrooms, profile.
+- `backend/studio.py` – all new endpoints; `place_sessions` and `replan_course` implement the adaptive timetable.
+- `backend/tests/test_studio.py` – lesson grading, adaptive review, missed-day re-planning and classroom progress.
 
-## Manual setup
+Run the tests: `python -m pytest backend/tests` (inside the virtual environment).
 
-~~~powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-npm.cmd --prefix frontend ci
-npm.cmd --prefix frontend run build
-.\.venv\Scripts\python.exe launch.py
-~~~
+## Built with AI assistance
 
-Copy the environment example only on first setup. On Linux or macOS, use `python3 -m venv .venv`, `.venv/bin/python`, `cp` and `npm` for the corresponding commands. For frontend development, run `npm --prefix frontend run dev` alongside the API. Vite proxies API calls to the loopback backend.
+Parts of this project's code were written with AI coding assistants (ChatGPT and Claude), reviewed and tested by the author. The app itself uses Gemini, Groq or Claude at runtime to generate lessons.
 
-## Repository guide
+## Limitations
 
-- `frontend/src/` contains the public pages, account forms, study studios, calendar and educator workspace.
-- `backend/` contains the REST contract, graph, models, local vector retrieval, migrations and integration tests.
-- `app.py` integrates the new studio with the original exercise and serves production assets.
-- `sample_data/` contains demonstration material for the two DSA topics.
-- `scripts/` contains the isolated browser-test server, clean Windows setup check and optional live smoke check.
+- Lesson quality in live mode depends on the model; facts should be double-checked for high-stakes use.
+- Voice input and read-aloud depend on browser support (best in Chrome/Edge).
+- Single-process local app with SQLite; production deployment would need HTTPS, a managed database and institution sign-in.
 
-The [architecture](docs/ARCHITECTURE.md), [workflow](docs/AGENTS.md), [database](docs/DATABASE.md) and [API](docs/API.md) guides describe the contracts. For verification, scope and next steps see [testing](docs/TESTING.md), [limitations](docs/LIMITATIONS.md) and [implementation status](TASKS.md). Development contributions follow the [contributor guide](docs/CONTRIBUTING.md).
-
-## Privacy and security
-
-The server salts and hashes passwords with scrypt. It stores digests of high-entropy, expiring session tokens and sends the tokens in HTTP-only, SameSite cookies. Turn on secure cookies when deploying over HTTPS. Membership and ownership checks run on the server. Files are size-limited, extracted as text and indexed in the database. Uploaded code is study material and never runs. The repository ignores private databases, local settings, dependencies and runtime files.
-
-![Educator workspace with a synthetic student's shared result](docs/screenshots/educator.png)
+See [docs/DEMO.md](docs/DEMO.md) for a 3-minute judging walkthrough.
